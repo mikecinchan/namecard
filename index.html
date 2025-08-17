@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Hold-the-Card Merger (PNG)</title>
+<style>
+  :root { --bg:#0f172a; --panel:#111827; --muted:#94a3b8; --accent:#22c55e; }
+  html,body { height:100%; margin:0; font-family:system-ui,Segoe UI,Roboto,Apple Color Emoji,Noto Color Emoji,sans-serif; background:var(--bg); color:#e5e7eb;}
+  .wrap { max-width:1100px; margin:24px auto; padding:0 16px; display:grid; gap:20px; grid-template-columns: 360px 1fr; }
+  h1 { font-size:20px; margin:0 0 8px; font-weight:700; letter-spacing:.2px; }
+  .card { background:var(--panel); border:1px solid #1f2937; border-radius:16px; padding:16px; }
+  .row { display:grid; grid-template-columns: 1fr auto; align-items:center; gap:10px; margin:10px 0; }
+  label { font-size:12px; color:var(--muted); display:block; margin-bottom:6px; }
+  input[type="range"] { width:100%; }
+  input[type="file"] { width:100%; }
+  .btn { background:#1f2937; border:1px solid #374151; padding:10px 14px; border-radius:12px; color:#e5e7eb; cursor:pointer; }
+  .btn[disabled] { opacity:.5; cursor:not-allowed; }
+  .btn.primary { background:var(--accent); border-color:#16a34a; color:#052e16; font-weight:700; }
+  canvas { width:100%; height:auto; background:transparent; border:1px dashed #374151; border-radius:16px; }
+  .hint { color:#9ca3af; font-size:12px; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Controls -->
+    <div class="card">
+      <h1>Merge Image A + Rounded Card</h1>
+
+      <div class="row">
+        <div>
+          <label>Upload Image A (PNG with transparency, fixed size)</label>
+          <input id="file" type="file" accept="image/*" />
+        </div>
+        <button id="clearBtn" class="btn" type="button">Clear</button>
+      </div>
+
+      <div class="row"><div>
+        <label>Card Width (% of Image A width) <span id="wVal"></span></label>
+        <input id="cardW" type="range" min="40" max="120" value="90">
+      </div></div>
+
+      <div class="row"><div>
+        <label>Card Height (px) <span id="hVal"></span></label>
+        <input id="cardH" type="range" min="120" max="900" value="320">
+      </div></div>
+
+      <div class="row"><div>
+        <label>Corner Radius (px) <span id="rVal"></span></label>
+        <input id="radius" type="range" min="12" max="220" value="80">
+      </div></div>
+
+      <div class="row"><div>
+        <label>Stroke Thickness (px) <span id="sVal"></span></label>
+        <input id="stroke" type="range" min="2" max="30" value="10">
+      </div></div>
+
+      <div class="row"><div>
+        <label>Vertical Offset (px from bottom of Image A) <span id="oVal"></span></label>
+        <input id="offsetY" type="range" min="-200" max="400" value="40">
+      </div></div>
+
+      <div class="row"><div>
+        <label>Horizontal Offset (px from center) <span id="oxVal"></span></label>
+        <input id="offsetX" type="range" min="-400" max="400" value="0">
+      </div></div>
+
+      <div class="row">
+        <button id="downloadBtn" class="btn primary" type="button" disabled>Download PNG</button>
+        <span class="hint">Tip: Use horizontal offset to fix unequal spacing between arms.</span>
+      </div>
+    </div>
+
+    <!-- Preview -->
+    <div class="card">
+      <h1>Preview</h1>
+      <canvas id="c"></canvas>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  const fileInput = $('file');
+  const canvas = $('c');
+  const ctx = canvas.getContext('2d');
+
+  const cardW = $('cardW');
+  const cardH = $('cardH');
+  const radius = $('radius');
+  const stroke = $('stroke');
+  const offsetY = $('offsetY');
+  const offsetX = $('offsetX');
+
+  const wVal = $('wVal'), hVal = $('hVal'), rVal = $('rVal'),
+        sVal = $('sVal'), oVal = $('oVal'), oxVal = $('oxVal');
+  const downloadBtn = $('downloadBtn');
+  const clearBtn = $('clearBtn');
+
+  let img = null; let imgW=0, imgH=0;
+
+  function roundRectPath(x,y,w,h,r){
+    const rr=Math.min(r,w/2,h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+rr,y);
+    ctx.arcTo(x+w,y,x+w,y+h,rr);
+    ctx.arcTo(x+w,y+h,x,y+h,rr);
+    ctx.arcTo(x,y+h,x,y,rr);
+    ctx.arcTo(x,y,x+w,y,rr);
+    ctx.closePath();
+  }
+
+  function setCanvasSize(){
+    if(!img) return;
+    canvas.width = imgW+200;
+    canvas.height = imgH+200;
+  }
+
+  function draw(){
+    if(!img) return;
+    setCanvasSize();
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    const cardWidthPx = Math.round((cardW.value/100)*imgW);
+    const cardHeightPx = Number(cardH.value);
+    const r = Number(radius.value);
+    const s = Number(stroke.value);
+
+    // base x is centered, then add offsetX
+    const x = Math.round((canvas.width - cardWidthPx)/2 + Number(offsetX.value));
+    const topOfCard = Math.round((imgH - cardHeightPx) + Number(offsetY.value));
+
+    // draw card
+    ctx.save();
+    roundRectPath(x,topOfCard,cardWidthPx,cardHeightPx,r);
+    ctx.fillStyle='#ffffff';
+    ctx.fill();
+    ctx.lineWidth=s;
+    ctx.strokeStyle='#000000';
+    ctx.stroke();
+    ctx.restore();
+
+    // draw image
+    const imgX=Math.round((canvas.width-imgW)/2);
+    ctx.drawImage(img,imgX,0,imgW,imgH);
+
+    // update labels
+    wVal.textContent=`(${cardW.value}%)`;
+    hVal.textContent=`(${cardH.value}px)`;
+    rVal.textContent=`(${radius.value}px)`;
+    sVal.textContent=`(${stroke.value}px)`;
+    oVal.textContent=`(${offsetY.value}px)`;
+    oxVal.textContent=`(${offsetX.value}px)`;
+  }
+
+  function loadImageA(file){
+    return new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(file);
+      const image=new Image();
+      image.onload=()=>{URL.revokeObjectURL(url); resolve(image);};
+      image.onerror=reject;
+      image.src=url;
+    });
+  }
+
+  fileInput.addEventListener('change',async(e)=>{
+    const f=e.target.files&&e.target.files[0];
+    if(!f) return;
+    try{
+      img=await loadImageA(f);
+      imgW=img.width; imgH=img.height;
+      draw();
+      downloadBtn.disabled=false;
+    }catch(err){alert('Failed to load image.');}
+  });
+
+  [cardW,cardH,radius,stroke,offsetY,offsetX].forEach(el=>{
+    el.addEventListener('input',draw);
+  });
+
+  clearBtn.addEventListener('click',()=>{
+    img=null; imgW=imgH=0;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    downloadBtn.disabled=true;
+    fileInput.value='';
+  });
+
+  downloadBtn.addEventListener('click',()=>{
+    if(!img) return;
+    const a=document.createElement('a');
+    a.download='merged.png';
+    a.href=canvas.toDataURL('image/png');
+    a.click();
+  });
+
+  canvas.width=1024; canvas.height=768;
+})();
+</script>
+</body>
+</html>
